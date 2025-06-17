@@ -75,11 +75,12 @@ export class CsvSheetReader<T extends Object> implements ISheetReader<T> {
       for await (let line of ctx.lineReader.lines()) {
         lineIndex++;
 
-        const splitted = splitter.split(line) as (keyof CustomT)[];
+        const splitted = splitter.split(line);
 
         if (headers.length === 0) {
-          const sanitized =
-            sanitizer.validateKeysOrThrow<keyof CustomT>(splitted);
+          const sanitized = sanitizer.validateKeysOrThrow<keyof CustomT>(
+            splitted as (keyof CustomT)[]
+          );
 
           headers.push(...sanitized);
 
