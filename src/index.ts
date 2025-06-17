@@ -8,5 +8,4 @@ export * from "./core/interfaces/sheet-reader.interface";
 export * from "./core/line-reader/line-reader.class";
 export * from "./core/line-reader/line-reader.consts";
 export * from "./core/sanitizer/prototype-name-sanitizer.class";
-export * from "./core/types/line.type";
 export * from "./infra/local/local-file-reader.class";

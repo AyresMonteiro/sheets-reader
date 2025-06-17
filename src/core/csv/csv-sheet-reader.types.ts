@@ -8,6 +8,8 @@ export type CsvSheetReaderConstructorProps = {
   escapeCharacter?: string;
   splitterCharacter?: string;
   delimeterCharacter?: string;
+  lineReaderHighwatermark?: number;
+  lineReaderEncoding?: BufferEncoding;
 };
 
 export type CsvSheetReaderProps = Required<CsvSheetReaderConstructorProps>;

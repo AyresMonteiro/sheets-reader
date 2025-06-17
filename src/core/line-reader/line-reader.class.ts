@@ -8,11 +8,22 @@ export class LineReader {
   private initialized: boolean;
   private highWatermark: number;
 
-  constructor(
-    stream: Readable,
-    encoding: BufferEncoding = "utf8",
-    highWatermark: number = LINE_READER_DEFAULT_MAX_BUFFER_SIZE_IN_BYTES
-  ) {
+  constructor({
+    stream,
+    encoding = "utf16le",
+    highWatermark = LINE_READER_DEFAULT_MAX_BUFFER_SIZE_IN_BYTES,
+  }: {
+    stream: Readable;
+    encoding?: BufferEncoding;
+    /**
+     * LineReader high watermark: used to specify max line size in bytes.
+     *
+     * Defaults to 5 KiB.
+     *
+     * @type {number | undefined}
+     */
+    highWatermark?: number;
+  }) {
     this.stream = stream;
     this.encoding = encoding;
     this.buffer = "";
@@ -35,7 +46,7 @@ export class LineReader {
     for await (const chunk of this.stream) {
       this.buffer += chunk;
 
-      const length = Buffer.from(this.buffer, "utf16le").byteLength;
+      const length = Buffer.from(this.buffer, this.encoding).byteLength;
 
       if (length > this.highWatermark) {
         throw new Error("Exceeded max line size");

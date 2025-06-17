@@ -1,7 +1,6 @@
 import { ISheetReader } from "../interfaces/sheet-reader.interface";
 import { LineReader } from "../line-reader/line-reader.class";
 import { PropertyNameSanitizer } from "../sanitizer/prototype-name-sanitizer.class";
-import { TLine } from "../types/line.type";
 import { CsvLineSplitter } from "./csv-line-splitter.class";
 import {
   CsvSheetReaderConstructorProps,
@@ -9,9 +8,7 @@ import {
 } from "./csv-sheet-reader.types";
 import { Readable } from "stream";
 
-export class CsvSheetReader<K extends keyof any, V>
-  implements ISheetReader<K, V>
-{
+export class CsvSheetReader<T extends Object> implements ISheetReader<T> {
   private initialized: boolean = false;
   private lineReader: LineReader;
   private props: CsvSheetReaderProps;
@@ -34,12 +31,10 @@ export class CsvSheetReader<K extends keyof any, V>
    * **NOT** RECOMMENDED FOR BETTER MEMORY PERFORMANCE.
    * @returns
    */
-  async asArray<CustomK extends keyof any = K, CustomV = V>(): Promise<
-    TLine<CustomK, CustomV>[]
-  > {
-    const lines: TLine<CustomK, CustomV>[] = [];
+  async asArray<CustomT extends Object = T>(): Promise<CustomT[]> {
+    const lines: CustomT[] = [];
 
-    const generator = await this.asGenerator<CustomK, CustomV>();
+    const generator = await this.asGenerator<CustomT>();
 
     for await (let line of generator) {
       lines.push(line);
@@ -54,8 +49,8 @@ export class CsvSheetReader<K extends keyof any, V>
    * RECOMMENDED FOR BETTER MEMORY PERFORMANCE.
    * @returns
    */
-  async asGenerator<CustomK extends keyof any = K, CustomV = V>(): Promise<
-    AsyncGenerator<TLine<CustomK, CustomV>, any, any>
+  async asGenerator<CustomT extends Object = T>(): Promise<
+    AsyncGenerator<CustomT, any, any>
   > {
     if (!this.initialized) {
       await this.initialize(this.props);
@@ -75,15 +70,16 @@ export class CsvSheetReader<K extends keyof any, V>
     let lineIndex = -1;
 
     const generatorFunction = async function* () {
-      const headers: CustomK[] = [];
+      const headers: (keyof CustomT)[] = [];
 
       for await (let line of ctx.lineReader.lines()) {
         lineIndex++;
 
-        const splitted = splitter.split(line) as CustomK[];
+        const splitted = splitter.split(line) as (keyof CustomT)[];
 
         if (headers.length === 0) {
-          const sanitized = sanitizer.validateKeysOrThrow<CustomK>(splitted);
+          const sanitized =
+            sanitizer.validateKeysOrThrow<keyof CustomT>(splitted);
 
           headers.push(...sanitized);
 
@@ -102,7 +98,7 @@ export class CsvSheetReader<K extends keyof any, V>
           value,
         ]);
 
-        yield Object.fromEntries(lineEntries) as TLine<CustomK, CustomV>;
+        yield Object.fromEntries(lineEntries) as CustomT;
       }
     };
 
@@ -110,12 +106,18 @@ export class CsvSheetReader<K extends keyof any, V>
   }
 
   async initialize(props: CsvSheetReaderProps) {
-    this.lineReader = await this.resolveLineReader(props);
+    const stream = await this.resolveLineReaderStream(props);
+
+    this.lineReader = new LineReader({
+      stream,
+      encoding: this.props.lineReaderEncoding,
+      highWatermark: this.props.lineReaderHighwatermark,
+    });
 
     this.initialized = true;
   }
 
-  async resolveLineReader(props: CsvSheetReaderProps) {
+  async resolveLineReaderStream(props: CsvSheetReaderProps) {
     const {
       input,
       FileReaderConstructor,
@@ -133,11 +135,13 @@ export class CsvSheetReader<K extends keyof any, V>
 
       const stream = await fileReader.toStream();
 
-      return new LineReader(stream);
-    } else if (typeof input === "string") {
-      return new LineReader(Readable.from([input]));
-    } else {
-      return new LineReader(input);
+      return stream;
     }
+
+    if (typeof input === "string") {
+      return Readable.from([input]);
+    }
+
+    return input;
   }
 }
