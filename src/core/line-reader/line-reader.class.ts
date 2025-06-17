@@ -1,5 +1,8 @@
 import { Readable } from "stream";
-import { LINE_READER_DEFAULT_MAX_BUFFER_SIZE_IN_BYTES } from "./line-reader.consts";
+import {
+  LINE_END_REGEX,
+  LINE_READER_DEFAULT_MAX_BUFFER_SIZE_IN_BYTES,
+} from "./line-reader.consts";
 
 export class LineReader {
   private stream: Readable;
@@ -41,8 +44,6 @@ export class LineReader {
   async *lines(): AsyncGenerator<string, void, unknown> {
     this.init();
 
-    const lineEndRegex = /\r?\n/;
-
     for await (const chunk of this.stream) {
       this.buffer += chunk;
 
@@ -52,11 +53,12 @@ export class LineReader {
         throw new Error("Exceeded max line size");
       }
 
-      if (!lineEndRegex.test(this.buffer)) {
+      if (!LINE_END_REGEX.test(this.buffer)) {
         continue;
       }
 
-      const lines = this.buffer.split(lineEndRegex);
+      const lines = this.buffer.split(LINE_END_REGEX);
+
       this.buffer = lines.pop() || "";
 
       for (const line of lines) {
